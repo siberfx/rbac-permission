@@ -158,7 +158,9 @@ final class Rbac
 
     /**
      * Gate::before hook. Returns null for names outside the catalog, so other
-     * gates keep working.
+     * gates keep working. For catalog names without a matching grant it returns
+     * null too (other gates and policies decide), or false when
+     * rbac.gate_authoritative is on.
      *
      * @param  array<array-key, mixed>  $arguments  the Gate arguments; the first may be the subject
      */
@@ -173,7 +175,7 @@ final class Rbac
         return match ($this->decision($ability, $subject instanceof Model ? $subject : null, $user)) {
             Decision::Allow => true,
             Decision::Deny => false,
-            Decision::None => null,
+            Decision::None => config('rbac.gate_authoritative', false) ? false : null,
         };
     }
 

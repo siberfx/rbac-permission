@@ -4,6 +4,17 @@ All notable changes to `siberfx/rbac-permission` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-02
+
+### Added
+
+- `gate_authoritative` config option (default `false`). When on, the Gate denies a catalog permission that no grant covers, instead of falling through to your own `Gate::define()` callbacks and policies. Names outside the catalog are still left to other gates, and explicit denies win either way.
+- The README's "Gate and policies" section now explains how each RBAC decision maps to a Gate result.
+
+### Upgrading
+
+- Nothing changes unless you turn the option on. If you published the config, add `'gate_authoritative' => false,` to it to see the option.
+
 ## [1.9.0] - 2026-11-22
 
 ### Added

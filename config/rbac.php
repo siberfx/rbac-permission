@@ -277,4 +277,13 @@ return [
     | and Gate::allows(...). Names that are not in the catalog are untouched.
     */
     'register_gate' => true,
+
+    /*
+    | When true, RBAC has the final say on catalog permissions: if no grant
+    | covers the subject, the Gate denies instead of falling through to your
+    | own Gate::define() callbacks and policies. When false (the default), a
+    | gate or policy may still allow a catalog permission RBAC does not grant.
+    | Explicit denies always win, whatever this is set to.
+    */
+    'gate_authoritative' => false,
 ];

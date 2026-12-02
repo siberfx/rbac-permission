@@ -37,6 +37,27 @@ test('an explicit deny stops other gates from granting access', function () {
     expect($this->user->can('billing.invoice.edit', $this->invoice))->toBeFalse();
 });
 
+test('without a matching grant, other gates may still allow a catalog permission by default', function () {
+    Gate::define('billing.invoice.delete', fn () => true);
+
+    expect($this->user->can('billing.invoice.delete', $this->invoice))->toBeTrue();
+});
+
+test('gate_authoritative denies catalog permissions no grant covers, whatever other gates say', function () {
+    config()->set('rbac.gate_authoritative', true);
+    Gate::define('billing.invoice.delete', fn () => true);
+
+    expect($this->user->can('billing.invoice.delete', $this->invoice))->toBeFalse()
+        ->and($this->user->can('billing.invoice.edit', $this->invoice))->toBeTrue();
+});
+
+test('gate_authoritative leaves names outside the catalog to other gates', function () {
+    config()->set('rbac.gate_authoritative', true);
+    Gate::define('reports.export-legacy', fn () => true);
+
+    expect($this->user->can('reports.export-legacy'))->toBeTrue();
+});
+
 test('the @rbac Blade directive renders the else branch when denied', function () {
     $this->actingAs($this->user);
 

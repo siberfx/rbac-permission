@@ -224,6 +224,16 @@ $this->authorize('billing.invoice.show', $invoice);
 
 Names outside the catalog are left to your own gates, so the two systems coexist.
 
+For catalog permissions the Gate hook works like this:
+
+| RBAC decision | Result |
+|---|---|
+| A grant covers the subject | Allowed; other gates and policies are skipped |
+| An explicit deny matches | Denied, even if a gate or policy would allow it |
+| No grant matches | Left to your gates and policies (Laravel denies if none allow) |
+
+To make RBAC the final word on catalog permissions, set `'gate_authoritative' => true` in `config/rbac.php`. The last row then denies instead of falling through.
+
 ### Blade
 
 ```blade
@@ -689,6 +699,7 @@ php artisan vendor:publish --tag=rbac-config
 | `console` | Console actor (`user_id`, the `guard` its model belongs to, or a `resolver`) and unattended policy |
 | `cache` | Optional cross-request grant cache (`ttl` in seconds, `0` disables) |
 | `register_gate` | Whether catalog permissions are registered with the Gate |
+| `gate_authoritative` | Deny catalog permissions no grant covers instead of falling through to other gates and policies (default `false`) |
 
 <details>
 <summary><b>A complete example of <code>modules</code> and <code>roles</code></b></summary>
