@@ -596,6 +596,19 @@ Rbac::rankOf($admin);                           // 80
 
 Without `by:` nothing is checked, which is how seeders and trusted jobs run. `rbac:assign` checks against the configured console actor (`rbac.console`).
 
+### Role inheritance
+
+A role can inherit every grant of other roles, directly or through others. Declare it in `rbac.inherits` (or `rbac.guards.{guard}.inherits`), child => parents:
+
+```php
+// config/rbac.php
+'inherits' => ['manager' => ['staff']],
+```
+
+A manager now has every grant of `staff` as well as its own. Inheritance is one way, and it does not change ranks. Inherited grants last as long as the assignment that brought them in. `rbac:sync` refuses cycles (`staff -> manager -> staff`) and inherits entries that name undefined roles, and writes nothing when it does. `rbac:matrix` shows the inherited grants in each role's column.
+
+Grants are stored on the role that declares them; inheritance is resolved when a user's grants are loaded. Changing `rbac.inherits` takes effect after `php artisan rbac:sync`, which also clears the grant cache.
+
 ### Multiple guards
 
 Roles belong to an authentication guard. Each user model says which guard it uses, and roles are resolved within it. So `manager` can mean one thing for `web` users and another for `admin` users.

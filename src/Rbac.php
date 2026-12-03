@@ -598,6 +598,9 @@ final class Rbac
             $parsed[(string) $slug] = array_map(fn ($spec) => $this->parseGrant((string) $spec), (array) $specs);
         }
 
+        // Checked before anything is written, so a bad inherits entry changes nothing.
+        $this->assertInheritance($guard, array_keys($parsed));
+
         return $this->db()->transaction(function () use ($parsed, $prune, $guard) {
             $stats = ['roles' => 0, 'grants' => 0, 'added' => 0, 'removed' => 0, 'pruned' => 0];
 
@@ -667,13 +670,23 @@ final class Rbac
         $roles = Role::query()->where('guard', $guard)->with('grants')->orderBy('slug')->get();
         $rows = [];
 
+        // A role's cells include the grants it inherits (see roleLineage()).
+        $byRole = $roles->keyBy('slug');
+        $effective = [];
+
+        foreach ($roles as $role) {
+            $effective[$role->slug] = collect($this->roleLineage($guard, $role->slug))
+                ->flatMap(fn (string $slug) => $byRole->has($slug) ? $byRole[$slug]->grants : [])
+                ->all();
+        }
+
         foreach ($this->catalog->permissions() as $key) {
             $cells = [];
 
             foreach ($roles as $role) {
                 $best = null;
 
-                foreach ($role->grants as $grant) {
+                foreach ($effective[$role->slug] as $grant) {
                     if (! PermissionKey::matches($grant->permission, $key)) {
                         continue;
                     }
@@ -837,6 +850,75 @@ final class Rbac
     }
 
     /**
+     * The role itself, then every role it inherits from, direct or indirect, within
+     * one guard (config 'rbac.inherits' or 'rbac.guards.{guard}.inherits'). Throws on
+     * a cycle such as A -> B -> A.
+     *
+     * @return list<string>
+     */
+    private function roleLineage(string $guard, string $slug): array
+    {
+        $inherits = $this->inheritsMap($guard);
+        $lineage = [];
+        $pending = [[$slug, [$slug]]];
+
+        while ($pending !== []) {
+            [$role, $path] = array_pop($pending);
+
+            if (in_array($role, $lineage, true)) {
+                continue;
+            }
+
+            $lineage[] = $role;
+
+            foreach ($inherits[$role] ?? [] as $parent) {
+                if (in_array($parent, $path, true)) {
+                    throw new InvalidArgumentException('Role inheritance cycle: '.implode(' -> ', [...$path, $parent]).'.');
+                }
+
+                $pending[] = [$parent, [...$path, $parent]];
+            }
+        }
+
+        return $lineage;
+    }
+
+    /**
+     * @return array<string, list<string>> child role => the roles it inherits from
+     */
+    private function inheritsMap(string $guard): array
+    {
+        $map = [];
+
+        foreach ($this->guardSetting($guard, 'inherits') as $child => $parents) {
+            $map[(string) $child] = array_map('strval', (array) $parents);
+        }
+
+        return $map;
+    }
+
+    /**
+     * Every role named in an inherits entry must be defined for the guard, and no
+     * role may inherit from itself, directly or through others.
+     *
+     * @param  list<string>  $roles
+     */
+    private function assertInheritance(string $guard, array $roles): void
+    {
+        foreach ($this->inheritsMap($guard) as $child => $parents) {
+            foreach ([$child, ...$parents] as $slug) {
+                if (! in_array($slug, $roles, true)) {
+                    throw new InvalidArgumentException("Role [{$slug}] appears in inherits for guard [{$guard}] but is not defined in roles.");
+                }
+            }
+        }
+
+        foreach ($roles as $slug) {
+            $this->roleLineage($guard, $slug);
+        }
+    }
+
+    /**
      * @return list<Grant>
      */
     private function loadGrants(Model $user): array
@@ -845,13 +927,37 @@ final class Rbac
         $morph = $user->getMorphClass();
         $id = (string) $user->getKey();
 
-        $fromRoles = $this->whereActive($connection->table($this->table('role_assignments').' as a')
+        $guard = $this->guardOf($user);
+
+        // The roles the user holds now, then every role they inherit from (see roleLineage()).
+        $assigned = $this->whereActive($connection->table($this->table('role_assignments').' as a')
             ->join($this->table('roles').' as r', 'r.id', '=', 'a.role_id')
-            ->join($this->table('role_grants').' as g', 'g.role_id', '=', 'a.role_id')
             ->where('a.model_type', $morph)
             ->where('a.model_id', $id)
-            ->where('r.guard', $this->guardOf($user)), 'a.expires_at')
-            ->get(['r.slug as role', 'g.permission', 'g.scope', 'a.expires_at']);
+            ->where('r.guard', $guard), 'a.expires_at')
+            ->get(['r.slug as role', 'a.expires_at']);
+
+        // An inherited role lasts as long as the assignment that brought it in. When
+        // several assignments reach it, it lasts until the latest expiry; never expiring wins.
+        $expiryByRole = [];
+
+        foreach ($assigned as $row) {
+            $expires = $this->timestamp($row->expires_at);
+
+            foreach ($this->roleLineage($guard, (string) $row->role) as $role) {
+                if (! array_key_exists($role, $expiryByRole)) {
+                    $expiryByRole[$role] = $expires;
+                } elseif ($expiryByRole[$role] !== null && ($expires === null || $expires > $expiryByRole[$role])) {
+                    $expiryByRole[$role] = $expires;
+                }
+            }
+        }
+
+        $fromRoles = $expiryByRole === [] ? [] : $connection->table($this->table('role_grants').' as g')
+            ->join($this->table('roles').' as r', 'r.id', '=', 'g.role_id')
+            ->where('r.guard', $guard)
+            ->whereIn('r.slug', array_keys($expiryByRole))
+            ->get(['r.slug as role', 'g.permission', 'g.scope']);
 
         $direct = $this->whereActive($connection->table($this->table('user_grants'))
             ->where('model_type', $morph)
@@ -862,7 +968,7 @@ final class Rbac
 
         // The expiry travels with each grant, so a cached list still drops it on time.
         foreach ($fromRoles as $row) {
-            $grants[] = new Grant($row->permission, $row->scope, Grant::ALLOW, 'role:'.$row->role, $this->timestamp($row->expires_at));
+            $grants[] = new Grant($row->permission, $row->scope, Grant::ALLOW, 'role:'.$row->role, $expiryByRole[$row->role]);
         }
 
         foreach ($direct as $row) {

@@ -179,6 +179,19 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Role inheritance
+    |----------------------------------------------------------------------
+    | A role gets every grant of the roles it inherits from, directly or
+    | through others. Child => parents. Nothing changes for roles that do not
+    | appear here. Inherited grants keep the expiry of the assignment that
+    | brought them in. Cycles and undefined roles are rejected by rbac:sync.
+    |
+    |   'inherits' => ['manager' => ['staff']],
+    */
+    'inherits' => [],
+
+    /*
+    |----------------------------------------------------------------------
     | Role ranks (hierarchy)
     |----------------------------------------------------------------------
     | A higher rank outranks a lower one. An actor may only assign or remove a
