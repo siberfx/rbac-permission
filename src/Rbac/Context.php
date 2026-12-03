@@ -17,6 +17,7 @@ use Siberfx\RbacPermission\Exceptions\InvalidPermission;
 use Siberfx\RbacPermission\Scopes\ScopeRegistry;
 use Siberfx\RbacPermission\Scopes\Unrestricted;
 use Siberfx\RbacPermission\Support\Catalog;
+use Siberfx\RbacPermission\Support\Grant;
 use Siberfx\RbacPermission\Support\PermissionKey;
 
 /**
@@ -26,6 +27,9 @@ use Siberfx\RbacPermission\Support\PermissionKey;
  */
 final class Context
 {
+    /** A grant on a named permission group (rbac.groups) is stored as "group:{name}". */
+    public const GROUP_PREFIX = 'group:';
+
     public function __construct(
         public readonly Catalog $catalog,
         public readonly ScopeRegistry $scopes,
@@ -190,12 +194,93 @@ final class Context
     public function parseGrant(string $input): array
     {
         [$input, $from, $to] = $this->splitWindow($input);
-        [$pattern, $scope] = PermissionKey::parse($input, (string) config('rbac.default_scope', 'own'));
+        $input = trim($input);
+        $isGroup = str_starts_with($input, self::GROUP_PREFIX);
+
+        [$pattern, $scope] = PermissionKey::parse(
+            $isGroup ? substr($input, strlen(self::GROUP_PREFIX)) : $input,
+            (string) config('rbac.default_scope', 'own'),
+        );
 
         $this->scopes->assertKnown($scope);
-        $this->catalog->assertGrantable($pattern);
+
+        if ($isGroup) {
+            $this->assertGroup($pattern);
+            $pattern = self::GROUP_PREFIX.$pattern;
+        } else {
+            $this->catalog->assertGrantable($pattern);
+        }
 
         return [$pattern, $scope, $from, $to];
+    }
+
+    /**
+     * The patterns a stored grant permission stands for: itself, or the members
+     * of a "group:{name}" grant. A group no longer in rbac.groups stands for nothing.
+     *
+     * @return list<string>
+     */
+    public function patternsOf(string $permission): array
+    {
+        if (! str_starts_with($permission, self::GROUP_PREFIX)) {
+            return [$permission];
+        }
+
+        $members = config('rbac.groups.'.substr($permission, strlen(self::GROUP_PREFIX)));
+
+        return is_array($members) ? array_values(array_map('strval', $members)) : [];
+    }
+
+    /**
+     * Replace each group grant with one grant per member, keeping its scope,
+     * effect, source, expiry and time window.
+     *
+     * @param  list<Grant>  $grants
+     * @return list<Grant>
+     */
+    public function expandGroups(array $grants): array
+    {
+        $expanded = [];
+
+        foreach ($grants as $grant) {
+            if (! str_starts_with($grant->permission, self::GROUP_PREFIX)) {
+                $expanded[] = $grant;
+
+                continue;
+            }
+
+            foreach ($this->patternsOf($grant->permission) as $pattern) {
+                $expanded[] = new Grant(
+                    $pattern, $grant->scope, $grant->effect, $grant->source, $grant->expiresAt,
+                    $grant->activeFrom, $grant->activeTo,
+                );
+            }
+        }
+
+        return $expanded;
+    }
+
+    /**
+     * A group must be defined in rbac.groups, have members, and every member
+     * must be a scope-less pattern that matches the catalog.
+     */
+    private function assertGroup(string $name): void
+    {
+        $members = config("rbac.groups.{$name}");
+
+        if (! is_array($members) || $members === []) {
+            throw new InvalidPermission("Permission group [{$name}] is not defined in rbac.groups.");
+        }
+
+        foreach ($members as $member) {
+            $member = (string) $member;
+
+            if (str_contains($member, '@') || ! PermissionKey::isPattern($member)) {
+                throw new InvalidPermission("Member [{$member}] of permission group [{$name}] must be a permission pattern without a scope.");
+            }
+
+            $this->catalog->assertGrantable($member);
+        }
     }
 
     /**

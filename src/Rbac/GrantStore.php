@@ -98,7 +98,8 @@ final class GrantStore
             ? $this->context->store()->remember($this->cacheKey($user), $ttl, fn () => $this->load($user))
             : $this->load($user);
 
-        return $this->memo[$key] = $grants;
+        // Groups are expanded after the cache, so a change to rbac.groups applies at once.
+        return $this->memo[$key] = $this->context->expandGroups($grants);
     }
 
     /**

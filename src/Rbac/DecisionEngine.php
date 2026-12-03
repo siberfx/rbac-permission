@@ -143,6 +143,16 @@ final class DecisionEngine
     public function canGrant(Model $actor, string $input): bool
     {
         [$input] = $this->context->splitWindow($input);
+        $input = trim($input);
+
+        // A group may be handed out only by someone who may hand out every member.
+        if (str_starts_with($input, Context::GROUP_PREFIX)) {
+            [$name, $scope] = PermissionKey::parse(substr($input, strlen(Context::GROUP_PREFIX)), (string) config('rbac.default_scope', 'own'));
+            $members = $this->context->patternsOf(Context::GROUP_PREFIX.$name);
+
+            return $members !== [] && array_all($members, fn (string $member) => $this->canGrant($actor, "{$member}@{$scope}"));
+        }
+
         [$pattern, $scope] = PermissionKey::parse($input, (string) config('rbac.default_scope', 'own'));
 
         $keys = array_values(array_filter(

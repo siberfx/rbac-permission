@@ -625,6 +625,29 @@ A manager now has every grant of `staff` as well as its own. Inheritance is one 
 
 Grants are stored on the role that declares them; inheritance is resolved when a user's grants are loaded. Changing `rbac.inherits` takes effect after `php artisan rbac:sync`, which also clears the grant cache.
 
+### Permission groups
+
+Name a set of permissions once and grant it as `group:{name}@scope`:
+
+```php
+// config/rbac.php
+'groups' => [
+    'reports-read' => ['reports.sales.access', 'reports.sales.show'],
+    'invoice-write' => ['billing.invoice.create', 'billing.invoice.edit'],
+],
+
+'roles' => [
+    'analyst' => ['group:reports-read@team'],
+],
+```
+
+```php
+Rbac::grant('analyst', 'group:reports-read@team');
+$user->denyPermission('group:invoice-write@global');
+```
+
+A group is expanded each time grants are read, so a change to `groups` reaches every role and user that holds it. A group that is removed grants nothing. Members are patterns without a scope, and they must match the catalog; the scope comes from the grant. `rbac:matrix` shows the members, and `canGrant()` allows a group only when the actor could grant every member.
+
 ### Multiple guards
 
 Roles belong to an authentication guard. Each user model says which guard it uses, and roles are resolved within it. So `manager` can mean one thing for `web` users and another for `admin` users.

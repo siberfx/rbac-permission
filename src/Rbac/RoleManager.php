@@ -291,7 +291,7 @@ final class RoleManager
                 $best = null;
 
                 foreach ($effective[$role->slug] as $grant) {
-                    if (! PermissionKey::matches($grant->permission, $key)) {
+                    if (! array_any($this->context->patternsOf($grant->permission), fn (string $pattern) => PermissionKey::matches($pattern, $key))) {
                         continue;
                     }
 

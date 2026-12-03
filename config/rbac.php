@@ -110,6 +110,22 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Permission groups
+    |----------------------------------------------------------------------
+    | Named sets of permission patterns (no scope), granted as
+    | 'group:{name}@scope', e.g. 'group:reports-read@team'. Groups are expanded
+    | when grants are read, so changing a group here changes every role and
+    | user that holds it. Members must match the catalog.
+    |
+    |   'groups' => [
+    |       'reports-read' => ['reports.sales.access', 'reports.sales.show'],
+    |       'billing-all' => ['billing.*'],
+    |   ],
+    */
+    'groups' => [],
+
+    /*
+    |----------------------------------------------------------------------
     | Scopes (the "where" ladder)
     |----------------------------------------------------------------------
     | resolver: class implementing Siberfx\RbacPermission\Scopes\ScopeContract
