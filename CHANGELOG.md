@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Performance
 
+- `constrain()` writes one condition per scope instead of one per matching grant. A user whose roles and direct grants match a permission many times (overlapping wildcards across roles) now gets a WHERE clause bounded by the number of scopes; in the benchmark, 25 matching grants went from a 984-character query to a three-condition one. Results are unchanged.
 - No code change was needed: `permissionsOf()` already loads each user's grants once per request and reuses them for every permission, so it issues no per-permission queries. The benchmark pins this down, and it measured about 2.4 ms (median) for a 200-permission catalog with the grant cache disabled.
 
 ### Upgrading

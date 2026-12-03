@@ -51,6 +51,10 @@ final class ConstraintBuilder
             }
         }
 
+        // The SQL of a grant depends only on its scope, so one clause per scope is
+        // enough however many grants match: the WHERE stays as small as the scope list.
+        $grants = $this->onePerScope($grants);
+
         $allows = array_values(array_filter($grants, fn (Grant $grant) => $grant->effect === Grant::ALLOW));
 
         if ($allows === []) {
@@ -85,5 +89,22 @@ final class ConstraintBuilder
         }
 
         return $query;
+    }
+
+    /**
+     * Keep the first grant of each effect and scope.
+     *
+     * @param  list<Grant>  $grants
+     * @return list<Grant>
+     */
+    private function onePerScope(array $grants): array
+    {
+        $unique = [];
+
+        foreach ($grants as $grant) {
+            $unique["{$grant->effect}@{$grant->scope}"] ??= $grant;
+        }
+
+        return array_values($unique);
     }
 }
