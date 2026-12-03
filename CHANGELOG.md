@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `Rbac` is split into smaller internal classes under `Siberfx\RbacPermission\Rbac`: `DecisionEngine` (decisions, explain, effective permissions), `ConstraintBuilder` (`constrain()`), `GrantManager` (role grants and direct allows/denies), `RoleManager` (roles, ranks, assignments, sync, matrix), `GrantStore` (grant loading, memo and cache), `RoleInheritance` and `Context` (shared config and connection helpers). `Rbac` keeps its public methods, constants and constructor, and the facade and `HasRbac` are unchanged. The new classes are internal and may change without notice.
 - Inherited grants keep the expiry of the assignment that brought them in. When several assignments reach the same role, the latest expiry applies; a permanent assignment always wins.
 
 ### Performance

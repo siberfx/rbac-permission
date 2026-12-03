@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Siberfx\RbacPermission\Rbac;
+
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Model;
+use Siberfx\RbacPermission\Models\Role;
+use Siberfx\RbacPermission\Models\RoleGrant;
+use Siberfx\RbacPermission\Models\UserGrant;
+use Siberfx\RbacPermission\Support\Grant;
+
+/**
+ * Role grants and direct (per-user) allows and denies.
+ *
+ * @internal
+ */
+final class GrantManager
+{
+    public function __construct(
+        private readonly Context $context,
+        private readonly GrantStore $grants,
+        private readonly RoleManager $roles,
+    ) {}
+
+    public function grant(Role|string $role, string $permission, ?string $guard = null): RoleGrant
+    {
+        [$pattern, $scope] = $this->context->parseGrant($permission);
+        $role = $role instanceof Role ? $role : $this->roles->role($role, guard: $guard);
+
+        $grant = RoleGrant::query()->firstOrCreate([
+            'role_id' => $role->getKey(),
+            'permission' => $pattern,
+            'scope' => $scope,
+        ]);
+
+        $this->grants->flush();
+
+        if ($grant->wasRecentlyCreated) {
+            $this->context->record('role.granted', $role, ['role' => $role->slug, 'permission' => $pattern, 'scope' => $scope]);
+        }
+
+        return $grant;
+    }
+
+    public function revoke(Role|string $role, string $permission, ?string $guard = null): int
+    {
+        [$pattern, $scope] = $this->context->parseGrant($permission);
+        $role = $role instanceof Role ? $role : $this->roles->find($role, $guard);
+
+        $deleted = RoleGrant::query()
+            ->where('role_id', $role->getKey())
+            ->where('permission', $pattern)
+            ->where('scope', $scope)
+            ->delete();
+
+        $this->grants->flush();
+
+        if ($deleted > 0) {
+            $this->context->record('role.revoked', $role, ['role' => $role->slug, 'permission' => $pattern, 'scope' => $scope]);
+        }
+
+        return $deleted;
+    }
+
+    public function allow(Model $user, string $permission, ?DateTimeInterface $expiresAt = null): UserGrant
+    {
+        return $this->direct($user, $permission, Grant::ALLOW, $expiresAt);
+    }
+
+    public function deny(Model $user, string $permission, ?DateTimeInterface $expiresAt = null): UserGrant
+    {
+        return $this->direct($user, $permission, Grant::DENY, $expiresAt);
+    }
+
+    public function withdraw(Model $user, string $permission): int
+    {
+        [$pattern, $scope] = $this->context->parseGrant($permission);
+
+        $deleted = UserGrant::query()
+            ->where('model_type', $user->getMorphClass())
+            ->where('model_id', (string) $user->getKey())
+            ->where('permission', $pattern)
+            ->where('scope', $scope)
+            ->delete();
+
+        $this->grants->flush();
+
+        if ($deleted > 0) {
+            $this->context->record('permission.withdrawn', $user, ['permission' => $pattern, 'scope' => $scope]);
+        }
+
+        return $deleted;
+    }
+
+    private function direct(Model $user, string $input, string $effect, ?DateTimeInterface $expiresAt = null): UserGrant
+    {
+        [$pattern, $scope] = $this->context->parseGrant($input);
+
+        $grant = UserGrant::query()->updateOrCreate([
+            'model_type' => $user->getMorphClass(),
+            'model_id' => (string) $user->getKey(),
+            'permission' => $pattern,
+            'scope' => $scope,
+            'effect' => $effect,
+        ], ['expires_at' => $expiresAt]);
+
+        $this->grants->flush();
+
+        $this->context->record(
+            $effect === Grant::DENY ? 'permission.denied' : 'permission.allowed',
+            $user,
+            ['permission' => $pattern, 'scope' => $scope, 'effect' => $effect, 'expires_at' => $expiresAt],
+        );
+
+        return $grant;
+    }
+}
