@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Documentation
 
+- `openapi.yaml` describes the admin screen routes (OpenAPI 3.1): paths, permission checks, form fields and responses. A test keeps it in step with `routes/rbac.php`.
 - Writing a safe custom scope: `ScopeContract` and the README now cover bound values, columns that never come from input, failing closed, keeping `covers()` and `constrain()` in agreement, and grouping `OR` conditions.
 
 ### Performance

@@ -464,6 +464,8 @@ A role editor can only add a grant they already hold at that scope or wider, and
 
 The screens are plain Blade with no CDN assets, and they follow light and dark mode. They are a starting point. To change the look, publish the views with `php artisan vendor:publish --tag=rbac-views`. They are then loaded from `resources/views/vendor/rbac`.
 
+The routes are described in [openapi.yaml](openapi.yaml) (OpenAPI 3.1): their paths, permission checks, form fields and responses. They are HTML form routes behind the session and CSRF, not a JSON API. The document is kept in step with the routes by a test.
+
 If your admin is built on Filament, use the Filament integration below instead.
 
 ## 🧩 Filament integration

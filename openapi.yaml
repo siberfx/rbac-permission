@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: siberfx/rbac-permission admin screens
+  version: unreleased
+  summary: The routes of the optional Blade admin UI (rbac.ui.enabled).
+  description: |
+    These routes serve the package's Blade admin screens. They are not a JSON
+    API: pages answer with HTML, and the write routes are HTML form posts that
+    redirect back with a flash message (`status`) or validation errors.
+
+    - Authentication: the session of the routes' middleware (`rbac.ui.middleware`,
+      `['web', 'auth']` by default). Write routes need the CSRF token, as the
+      `_token` form field or the `X-CSRF-TOKEN` header.
+    - DELETE routes are reached from HTML forms with method spoofing
+      (`POST` with `_method=DELETE`).
+    - Requests sent with `Accept: application/json` get Laravel's JSON error
+      bodies (401, 403, 404, 422) instead of redirects.
+    - Every route checks a catalog permission for the signed-in user (see each
+      operation). Grant changes also require `Rbac::canEditRole()` and
+      `Rbac::canGrant()`; assignments require the actor to outrank the role.
+
+    The path prefix is `rbac.ui.prefix` (`rbac` by default) and the route names
+    start with `rbac.`.
+  license:
+    name: MIT
+servers:
+  - url: '{app}/{prefix}'
+    variables:
+      app:
+        default: https://example.test
+      prefix:
+        default: rbac
+        description: config('rbac.ui.prefix')
+security:
+  - session: []
+tags:
+  - name: roles
+  - name: users
+paths:
+  /roles:
+    get:
+      operationId: rbac.roles.index
+      tags: [roles]
+      summary: List the roles of a guard.
+      description: 'Requires `admin.role.show`.'
+      parameters:
+        - $ref: '#/components/parameters/guard'
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /roles/{role}:
+    get:
+      operationId: rbac.roles.show
+      tags: [roles]
+      summary: Show a role and its grants.
+      description: 'Requires `admin.role.show`.'
+      parameters:
+        - $ref: '#/components/parameters/role'
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /roles/{role}/grants:
+    post:
+      operationId: rbac.roles.grants.store
+      tags: [roles]
+      summary: Add a grant to a role.
+      description: |
+        Requires `admin.role.edit`, a role below the actor's rank, and that the
+        actor may grant the permission at that scope (`Rbac::canGrant()`).
+      parameters:
+        - $ref: '#/components/parameters/role'
+      requestBody:
+        $ref: '#/components/requestBodies/Grant'
+      responses:
+        '302': { $ref: '#/components/responses/Back' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      operationId: rbac.roles.grants.destroy
+      tags: [roles]
+      summary: Remove a grant from a role.
+      description: 'Same checks as adding a grant.'
+      parameters:
+        - $ref: '#/components/parameters/role'
+      requestBody:
+        $ref: '#/components/requestBodies/Grant'
+      responses:
+        '302': { $ref: '#/components/responses/Back' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /users/{id}:
+    get:
+      operationId: rbac.users.show
+      tags: [users]
+      summary: Show a user's roles and the roles that can be assigned.
+      description: 'Requires `admin.user.show` with the user as the subject, so the grant scope applies.'
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - $ref: '#/components/parameters/guard'
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/roles:
+    post:
+      operationId: rbac.users.roles.store
+      tags: [users]
+      summary: Assign a role to a user.
+      description: 'Requires `admin.user.edit` on the user, and a role below the actor''s rank.'
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - $ref: '#/components/parameters/guard'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  maxLength: 64
+                  description: Role slug in the user's guard.
+                expires_at:
+                  type: [string, 'null']
+                  format: date-time
+                  description: Optional; must be in the future. Without it the role is permanent.
+      responses:
+        '302': { $ref: '#/components/responses/Back' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /users/{id}/roles/{slug}:
+    delete:
+      operationId: rbac.users.roles.destroy
+      tags: [users]
+      summary: Remove a role from a user.
+      description: 'Requires `admin.user.edit` on the user, and a role below the actor''s rank.'
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - $ref: '#/components/parameters/guard'
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '302': { $ref: '#/components/responses/Back' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '419': { $ref: '#/components/responses/CsrfMismatch' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: laravel_session
+      description: The application's session cookie (config('session.cookie')).
+  parameters:
+    guard:
+      name: guard
+      in: query
+      required: false
+      description: Guard to work in; unknown values fall back to the default guard.
+      schema: { type: string }
+    role:
+      name: role
+      in: path
+      required: true
+      description: Role id (route model binding).
+      schema: { type: integer }
+    userId:
+      name: id
+      in: path
+      required: true
+      description: Key of a user of the selected guard's user model.
+      schema: { type: string }
+  requestBodies:
+    Grant:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [permission]
+            properties:
+              permission:
+                type: string
+                maxLength: 191
+                description: 'A grant such as `billing.invoice.edit@team`, `group:reports-read@team` or `billing.invoice.show@own|09:00-18:00`.'
+  responses:
+    Page:
+      description: The rendered admin page.
+      content:
+        text/html:
+          schema: { type: string }
+    Back:
+      description: Redirect back, with a `status` flash message on success or `errors` (permission or role) on failure.
+      headers:
+        Location:
+          schema: { type: string }
+    Unauthenticated:
+      description: Not signed in. Browsers are redirected to the login route; JSON requests get 401.
+    Forbidden:
+      description: The signed-in user lacks the permission, or the change is above their rank or grants.
+    NotFound:
+      description: The role or user does not exist.
+    CsrfMismatch:
+      description: Missing or expired CSRF token.
+    Invalid:
+      description: Validation failed. Browsers are redirected back with errors; JSON requests get 422.
