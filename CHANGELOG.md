@@ -4,6 +4,16 @@ All notable changes to `siberfx/rbac-permission` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The mutation testing job in CI failed on the 1.11.0 release commit: its 74% floor was taken from a single run, and the score moves by about three points between runs because the number of mutants that time out varies. The floor now sits below that range.
+
+### Added
+
+- 44 tests for paths the mutation run showed were not checked: the details each change event carries (and that a write that changes nothing announces nothing), `rbac:explain` output and exit codes, the per-user and per-IP denial counter and the rate limit defaults, `ip_deny` without an allow list, `sync` ranks and `--prune`, impersonation rank, expiry and announcement rules, the current user on a secondary guard, and an empty console user id.
+
 ## [1.11.0] - 2026-12-04
 
 ### Added

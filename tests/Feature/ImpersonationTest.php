@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
+use Siberfx\RbacPermission\Events\RbacChanged;
 use Siberfx\RbacPermission\Exceptions\ImpersonationDenied;
 use Siberfx\RbacPermission\Facades\Rbac;
 
@@ -105,4 +107,77 @@ test('impersonation is refused while the feature is off', function () {
 
     expect(fn () => Rbac::impersonate($this->admin, $this->jane))
         ->toThrow(ImpersonationDenied::class, 'disabled');
+});
+
+test('an actor of equal rank may not impersonate, and anyone with a rank may impersonate a user without roles', function () {
+    $peer = $this->makeUser(['name' => 'Peer']);
+    $peer->assignRole('admin');
+    $nobody = $this->makeUser(['name' => 'Nobody']);
+    Rbac::role('trainee')->update(['rank' => 0]);
+    $trainee = $this->makeUser(['name' => 'Trainee']);
+    $trainee->assignRole('trainee');
+
+    expect(Rbac::canImpersonate($this->admin, $peer))->toBeFalse()
+        ->and(Rbac::canImpersonate($trainee, $nobody))->toBeTrue()
+        ->and(Rbac::canImpersonate($nobody, $trainee))->toBeFalse();
+});
+
+test('an empty permission setting means no permission is required', function () {
+    config(['rbac.impersonation.permission' => '']);
+
+    expect(Rbac::canImpersonate($this->admin, $this->jane))->toBeTrue();
+});
+
+test('an impersonation block without max_minutes ends after 60 minutes', function () {
+    config(['rbac.impersonation' => ['enabled' => true]]);
+    Rbac::impersonate($this->admin, $this->jane);
+
+    $this->travel(59)->minutes();
+    expect(Rbac::isImpersonating())->toBeTrue();
+
+    $this->travel(2)->minutes();
+    expect(Rbac::isImpersonating())->toBeFalse();
+});
+
+test('max_minutes null means the impersonation does not expire by itself', function () {
+    config(['rbac.impersonation.max_minutes' => null]);
+    Rbac::impersonate($this->admin, $this->jane);
+
+    $this->travel(30)->days();
+
+    expect(Rbac::isImpersonating())->toBeTrue();
+});
+
+test('starting and stopping are announced with the real actor and the expiry', function () {
+    $events = [];
+    Event::listen(RbacChanged::class, function ($event) use (&$events) {
+        $events[] = $event;
+    });
+    $until = now()->addMinutes(15)->startOfSecond();
+
+    Rbac::impersonate($this->admin, $this->jane, $until);
+    Rbac::stopImpersonating();
+
+    expect(array_map(fn ($e) => $e->action, $events))->toBe(['impersonation.started', 'impersonation.stopped'])
+        ->and($events[0]->actor->is($this->admin))->toBeTrue()
+        ->and($events[0]->subject->is($this->jane))->toBeTrue()
+        ->and($events[0]->details['expires_at']->getTimestamp())->toBe($until->getTimestamp())
+        ->and($events[1]->actor->is($this->admin))->toBeTrue()
+        ->and($events[1]->subject->is($this->jane))->toBeTrue();
+});
+
+test('stopping when nothing runs returns null, and a second start is refused', function () {
+    expect(Rbac::stopImpersonating())->toBeNull();
+
+    Rbac::impersonate($this->admin, $this->jane);
+
+    expect(fn () => Rbac::impersonate($this->admin, $this->jane))->toThrow(LogicException::class, 'already running');
+});
+
+test('while the feature is off the session is never read', function () {
+    Rbac::impersonate($this->admin, $this->jane);
+    config(['rbac.impersonation.enabled' => false]);
+
+    expect(Rbac::impersonator())->toBeNull()
+        ->and(Rbac::canImpersonate($this->admin, $this->jane))->toBeFalse();
 });
