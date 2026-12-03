@@ -953,6 +953,8 @@ Rbac::flush();
 - [x] `rbac:prune-expired`, coding standards and static analysis (v1.8.3)
 - [x] Tested on SQLite, MySQL, MariaDB and PostgreSQL, with and without the grant cache (v1.8.4)
 - [x] A `Decision` enum, a `whereRbac()` query scope, and a user's effective permissions for frontends (v1.9.0)
+- [x] `gate_authoritative`, so RBAC can have the final say on catalog permissions (v1.10.0)
+- [x] Role inheritance, permission groups, time windows, impersonation, IP restriction and a denial rate limit, bulk assignment and an installer, all opt-in (v1.11.0)
 
 Ideas and pull requests are welcome.
 
