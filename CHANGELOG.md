@@ -4,24 +4,7 @@ All notable changes to `siberfx/rbac-permission` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.12.0] - 2026-12-03
-
-### Added
-
-- Role inheritance. `rbac.inherits` (or `rbac.guards.{guard}.inherits`) lists, per child role, the roles it inherits from, e.g. `'inherits' => ['manager' => ['staff']]`. A role receives every grant of its parents, directly or through others, and keeps its own. Inheritance is one way and does not change ranks.
-- `rbac:sync` and `Rbac::sync()` reject an inheritance cycle (`A -> B -> A`) and an inherits entry that names an undefined role, before anything is written.
-- `rbac:matrix` and `Rbac::matrix()` show the inherited grants in each role's column.
-
-### Changed
-
-- Inherited grants keep the expiry of the assignment that brought them in. When several assignments reach the same role, the latest expiry applies; a permanent assignment always wins.
-
-### Upgrading
-
-- Nothing changes unless you add `inherits`. Existing grants, roles and tables are untouched and no migration is needed.
-- Changing `inherits` takes effect after `php artisan rbac:sync`, which also clears the grant cache.
-
-## [1.11.0] - 2026-12-03
+## [Unreleased]
 
 ### Added
 
@@ -30,6 +13,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `php artisan install:rbac-permission [--force] [--no-migrate]` publishes the config and the migration, then runs the migration.
 - `HasRbac::hasPermission()`, `rbacDecision()` and `rbacExplain()`, convenience wrappers around `Rbac::allows()`, `decision()` and `explain()` for the user model.
 - A benchmark suite in `tests/Benchmark` covering a 200-permission catalog: `permissionsOf()` must run a fixed number of queries, and its time is checked against a generous budget.
+- Role inheritance. `rbac.inherits` (or `rbac.guards.{guard}.inherits`) lists, per child role, the roles it inherits from, e.g. `'inherits' => ['manager' => ['staff']]`. A role receives every grant of its parents, directly or through others, and keeps its own. Inheritance is one way and does not change ranks.
+- `rbac:sync` and `Rbac::sync()` reject an inheritance cycle (`A -> B -> A`) and an inherits entry that names an undefined role, before anything is written.
+- `rbac:matrix` and `Rbac::matrix()` show the inherited grants in each role's column.
+
+### Changed
+
+- Inherited grants keep the expiry of the assignment that brought them in. When several assignments reach the same role, the latest expiry applies; a permanent assignment always wins.
 
 ### Performance
 
@@ -39,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - No database changes. Run `php artisan migrate` only if you have not run it yet.
 - `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method; an override in the model takes precedence.
+- Nothing changes unless you add `inherits`. Existing grants, roles and tables are untouched and no migration is needed.
+- Changing `inherits` takes effect after `php artisan rbac:sync`, which also clears the grant cache.
 
 ## [1.10.0] - 2026-12-02
 

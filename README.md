@@ -577,7 +577,7 @@ $user->rbacDecision('billing.invoice.show');               // Decision::Allow, D
 $user->rbacExplain('billing.invoice.show');                // same array as Rbac::explain()
 ```
 
-> **Upgrading to 1.11.0:** `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method.
+> **Upgrading:** `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method.
 
 Every write clears the grant cache for the request, and when caching is enabled it invalidates the cache for everyone.
 
