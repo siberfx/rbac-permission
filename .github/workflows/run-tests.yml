@@ -186,4 +186,4 @@ jobs:
       # Pest's own mutation testing: Infection has no Pest adapter. The floor is
       # set a few points under the measured score: timeouts vary between runs.
       - name: Mutation testing (Pest)
-        run: vendor/bin/pest --mutate --everything --covered-only --parallel --min=70
+        run: vendor/bin/pest --mutate --everything --covered-only --parallel --min=78

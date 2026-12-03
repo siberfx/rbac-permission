@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The mutation testing job in CI failed on the 1.11.0 release commit: its 74% floor was taken from a single run, and the score moves by about three points between runs because the number of mutants that time out varies. The floor now sits below that range.
+- The mutation testing job in CI failed on the 1.11.0 release commit: its 74% floor was taken from a single run, and the score moves by about three points between runs because the number of mutants that time out varies. With the new tests the score is 83.51% (1,232 killed, 64 timeouts, 256 untested); the floor is 78%, under the lowest score the timeout swing can produce.
 
 ### Added
 
