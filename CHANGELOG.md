@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Role inheritance. `rbac.inherits` (or `rbac.guards.{guard}.inherits`) lists, per child role, the roles it inherits from, e.g. `'inherits' => ['manager' => ['staff']]`. A role receives every grant of its parents, directly or through others, and keeps its own. Inheritance is one way and does not change ranks.
 - `rbac:sync` and `Rbac::sync()` reject an inheritance cycle (`A -> B -> A`) and an inherits entry that names an undefined role, before anything is written.
 - `rbac:matrix` and `Rbac::matrix()` show the inherited grants in each role's column.
+- Client IP restriction for the `rbac` middleware: `rbac.ip_allow` and `rbac.ip_deny` take addresses or CIDR ranges (IPv4 and IPv6). A deny match always wins; a non-empty allow list admits only matching addresses. Refused requests get 403, before authentication. Off by default.
+- Rate limit on denied requests for the `rbac` middleware: with `rbac.rate_limit.enabled`, a user denied `max_denials` times within `decay_seconds` (per user and IP) gets 429 with `Retry-After` until the window passes. Allowed requests are not counted. Off by default.
 
 ### Changed
 

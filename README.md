@@ -275,6 +275,22 @@ Route::get('/legacy/{invoice}', ...)->middleware('rbac:billing.invoice.show,invo
 
 A scoped check must receive a real model. If the route parameter cannot be bound, the request fails closed with an error rather than being treated as a list check.
 
+Two optional guards on the same middleware, both off by default:
+
+```php
+// config/rbac.php
+'ip_allow' => ['10.0.0.0/8', '2001:db8::/32'], // only these addresses (403 otherwise)
+'ip_deny' => ['10.6.6.6'],                     // always refused, even if allowed above
+
+'rate_limit' => [
+    'enabled' => true,   // after 10 denials in 60 s, answer 429 with Retry-After
+    'max_denials' => 10,
+    'decay_seconds' => 60,
+],
+```
+
+The IP check runs before authentication and reads `$request->ip()`, so set up trusted proxies when the app sits behind a load balancer. The rate limit counts only denied requests, per user and client IP; while it applies, every `rbac` route answers 429 for that user. Both apply only to routes that use the `rbac` middleware.
+
 ### Services and jobs
 
 ```php

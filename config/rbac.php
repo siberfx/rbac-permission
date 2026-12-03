@@ -299,4 +299,34 @@ return [
     | Explicit denies always win, whatever this is set to.
     */
     'gate_authoritative' => false,
+
+    /*
+    |----------------------------------------------------------------------
+    | Client IP restriction (the "rbac" route middleware)
+    |----------------------------------------------------------------------
+    | Addresses or CIDR ranges, IPv4 or IPv6. Both empty (the default) means no
+    | IP check. A match in ip_deny is always refused; when ip_allow is not empty,
+    | only matching addresses get through. Refused requests get HTTP 403.
+    | The IP comes from $request->ip(): configure trusted proxies first when the
+    | app runs behind a load balancer. This only covers routes using "rbac".
+    |
+    |   'ip_allow' => ['10.0.0.0/8', '192.168.1.20'],
+    */
+    'ip_allow' => [],
+
+    'ip_deny' => [],
+
+    /*
+    |----------------------------------------------------------------------
+    | Rate limit on denied requests (the "rbac" route middleware)
+    |----------------------------------------------------------------------
+    | When enabled, a user who is denied max_denials times within decay_seconds
+    | (counted per user and client IP) gets HTTP 429 with Retry-After until the
+    | window passes. Allowed requests are never counted. Uses the default cache.
+    */
+    'rate_limit' => [
+        'enabled' => false,
+        'max_denials' => 10,
+        'decay_seconds' => 60,
+    ],
 ];
