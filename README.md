@@ -190,6 +190,37 @@ Add your own scope, such as `region`, in three steps: write a class that impleme
 
 If your scope reaches every record, like `global`, mark it with the `Unrestricted` interface. Its allow then adds no row filter, and its deny also hides list pages. This works whatever you name the scope.
 
+A custom scope writes SQL into every query that `constrain()` narrows, so write it as carefully as any query:
+
+```php
+use Siberfx\RbacPermission\Scopes\ScopeContract;
+
+final class RegionScope implements ScopeContract
+{
+    public function covers(Model $user, Model $subject): bool
+    {
+        return $user->region_id !== null && $subject->region_id === $user->region_id;
+    }
+
+    public function constrain($query, Model $user, Model $model): void
+    {
+        if ($user->region_id === null) {
+            $query->whereRaw('1 = 0'); // fail closed: nothing to match means no rows
+            return;
+        }
+
+        // Bound value, column from code, qualified with the table.
+        $query->where($model->qualifyColumn('region_id'), $user->region_id);
+    }
+}
+```
+
+- **Bind every value.** Use `where()`, `whereIn()` and `whereColumn()`. If you need `whereRaw()`, pass values as bindings (`whereRaw('region_id = ?', [$id])`). Never interpolate user, request or model data into SQL: that is an SQL injection hole in every list that uses the scope.
+- **Never take column or table names from input.** Read them from config or from the model, and qualify them with `$model->qualifyColumn()`.
+- **Fail closed.** If the user has nothing to match, add a clause that matches no row. Adding no clause would let the grant reach every row.
+- **Keep `covers()` and `constrain()` in agreement.** A record that `covers()` accepts must be a row that `constrain()` keeps.
+- **Group `OR` conditions** in a closure (`where(fn ($q) => ...)`). `constrain()` runs inside a larger query, and a bare `orWhere()` widens it.
+
 If your scope reads a column that can be NULL, also implement `ExcludesRows`. Its `exclude()` method tells `Rbac::constrain()` how to drop the scope's rows when a deny applies, without also dropping rows where the column is NULL. Without it, a deny is applied as `NOT (...)`, which drops those rows too.
 
 ---

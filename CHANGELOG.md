@@ -29,6 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Rbac` is split into smaller internal classes under `Siberfx\RbacPermission\Rbac`: `DecisionEngine` (decisions, explain, effective permissions), `ConstraintBuilder` (`constrain()`), `GrantManager` (role grants and direct allows/denies), `RoleManager` (roles, ranks, assignments, sync, matrix), `GrantStore` (grant loading, memo and cache), `RoleInheritance` and `Context` (shared config and connection helpers). `Rbac` keeps its public methods, constants and constructor, and the facade and `HasRbac` are unchanged. The new classes are internal and may change without notice.
 - Inherited grants keep the expiry of the assignment that brought them in. When several assignments reach the same role, the latest expiry applies; a permanent assignment always wins.
 
+### Documentation
+
+- Writing a safe custom scope: `ScopeContract` and the README now cover bound values, columns that never come from input, failing closed, keeping `covers()` and `constrain()` in agreement, and grouping `OR` conditions.
+
 ### Performance
 
 - `constrain()` writes one condition per scope instead of one per matching grant. A user whose roles and direct grants match a permission many times (overlapping wildcards across roles) now gets a WHERE clause bounded by the number of scopes; in the benchmark, 25 matching grants went from a 984-character query to a three-condition one. Results are unchanged.
