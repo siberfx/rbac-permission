@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `php artisan rbac:assign-many {role} {userIds*} [--expires=]`, the console form of `assignMany()`.
 - `php artisan install:rbac-permission [--force] [--no-migrate]` publishes the config and the migration, then runs the migration.
 - `HasRbac::hasPermission()`, `rbacDecision()` and `rbacExplain()`, convenience wrappers around `Rbac::allows()`, `decision()` and `explain()` for the user model.
+- Mutation testing in CI with Pest (`composer mutate`, the `mutation` job; needs a coverage driver such as pcov or Xdebug). Infection was evaluated but has no Pest adapter. The job reports the score; a minimum will be enforced once a baseline is recorded.
 - Tests that pin down grant cache invalidation across requests: a role change reaches every holder, `rbac:sync` refreshes every affected user, assignments are seen in the next request, and writes outside the `Rbac` API stay cached until `Rbac::flush()`.
 - A benchmark suite in `tests/Benchmark` covering a 200-permission catalog: `permissionsOf()` must run a fixed number of queries, and its time is checked against a generous budget.
 - Role inheritance. `rbac.inherits` (or `rbac.guards.{guard}.inherits`) lists, per child role, the roles it inherits from, e.g. `'inherits' => ['manager' => ['staff']]`. A role receives every grant of its parents, directly or through others, and keeps its own. Inheritance is one way and does not change ranks.
