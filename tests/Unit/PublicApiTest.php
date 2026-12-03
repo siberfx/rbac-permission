@@ -20,6 +20,7 @@ test('the public API of Rbac keeps every method callers rely on', function () {
         'role', 'rankOf', 'canAssign', 'canEditRole', 'grant', 'revoke', 'assign', 'assignMany', 'unassign',
         'allow', 'deny', 'withdraw', 'pruneExpired', 'sync', 'matrix',
         'consoleActor', 'userModel', 'flush', 'guardOf', 'rolesOf',
+        'impersonate', 'stopImpersonating', 'impersonator', 'isImpersonating', 'canImpersonate',
     );
 });
 

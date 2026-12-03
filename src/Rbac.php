@@ -19,6 +19,7 @@ use Siberfx\RbacPermission\Rbac\Context;
 use Siberfx\RbacPermission\Rbac\DecisionEngine;
 use Siberfx\RbacPermission\Rbac\GrantManager;
 use Siberfx\RbacPermission\Rbac\GrantStore;
+use Siberfx\RbacPermission\Rbac\Impersonation;
 use Siberfx\RbacPermission\Rbac\RoleInheritance;
 use Siberfx\RbacPermission\Rbac\RoleManager;
 use Siberfx\RbacPermission\Scopes\ScopeRegistry;
@@ -50,6 +51,8 @@ final class Rbac
 
     private readonly GrantManager $grantManager;
 
+    private readonly Impersonation $impersonation;
+
     public function __construct(Catalog $catalog, ScopeRegistry $scopes, CacheFactory $cache)
     {
         $this->context = new Context($catalog, $scopes, $cache);
@@ -59,6 +62,7 @@ final class Rbac
         $this->constraints = new ConstraintBuilder($this->context, $this->grants);
         $this->roles = new RoleManager($this->context, $this->grants, $inheritance);
         $this->grantManager = new GrantManager($this->context, $this->grants, $this->roles);
+        $this->impersonation = new Impersonation($this->context, $this->roles, $this->decisions);
     }
 
     public function catalog(): Catalog
@@ -346,6 +350,47 @@ final class Rbac
     public function canEditRole(Model $actor, Role $role): bool
     {
         return $this->canAssign($actor, $role);
+    }
+
+    /* ------------------------------------------------------------------
+     | Impersonation (support mode, off unless rbac.impersonation.enabled)
+     | ------------------------------------------------------------------ */
+
+    /**
+     * Sign in as $target on its guard, keeping $actor in the session. The actor
+     * must outrank the target (and hold rbac.impersonation.permission for it when
+     * set). Ends at $expiresAt, or after rbac.impersonation.max_minutes. Changes
+     * made meanwhile are recorded with the actor as the actor.
+     */
+    public function impersonate(Model $actor, Model $target, ?DateTimeInterface $expiresAt = null): void
+    {
+        $this->impersonation->start($actor, $target, $expiresAt);
+    }
+
+    /**
+     * End the impersonation and sign the actor back in. Returns the actor, or null when none was running.
+     */
+    public function stopImpersonating(): ?Model
+    {
+        return $this->impersonation->stop();
+    }
+
+    /**
+     * The real actor while an impersonation runs, or null. An expired one is ended here.
+     */
+    public function impersonator(): ?Model
+    {
+        return $this->impersonation->impersonator();
+    }
+
+    public function isImpersonating(): bool
+    {
+        return $this->impersonator() !== null;
+    }
+
+    public function canImpersonate(Model $actor, Model $target): bool
+    {
+        return $this->impersonation->canImpersonate($actor, $target);
     }
 
     /**

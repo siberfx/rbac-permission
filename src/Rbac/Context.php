@@ -136,7 +136,49 @@ final class Context
      */
     public function record(string $action, ?Model $subject, array $details = [], ?Model $actor = null): void
     {
+        // While someone is impersonated, the change belongs to the real actor.
+        if ($actor === null && ($impersonator = $this->impersonator()) !== null) {
+            $actor = $impersonator;
+            $state = (array) $this->impersonationState();
+            $details['impersonating'] = $state['target_guard'].'#'.$state['target_id'];
+        }
+
         event(new RbacChanged($action, $actor ?? $this->currentUser(), $subject, $details));
+    }
+
+    /**
+     * The running impersonation from the session, or null. Never reads the
+     * session while rbac.impersonation.enabled is false.
+     *
+     * @return array{actor_guard: string, actor_id: int|string, target_guard: string, target_id: int|string, expires_at: ?int}|null
+     */
+    public function impersonationState(): ?array
+    {
+        if (! config('rbac.impersonation.enabled', false) || ! app()->bound('session')) {
+            return null;
+        }
+
+        $state = session()->get(Impersonation::SESSION_KEY);
+
+        return is_array($state) ? $state : null;
+    }
+
+    /**
+     * The real actor behind the running impersonation; null when none runs or it has expired.
+     */
+    public function impersonator(bool $includeExpired = false): ?Model
+    {
+        $state = $this->impersonationState();
+
+        if ($state === null) {
+            return null;
+        }
+
+        if (! $includeExpired && $state['expires_at'] !== null && $state['expires_at'] <= now()->getTimestamp()) {
+            return null;
+        }
+
+        return $this->userModel($state['actor_guard'])::query()->find($state['actor_id']);
     }
 
     /**

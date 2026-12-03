@@ -19,6 +19,7 @@ use Siberfx\RbacPermission\Console\MatrixCommand;
 use Siberfx\RbacPermission\Console\PruneExpiredCommand;
 use Siberfx\RbacPermission\Console\SyncCommand;
 use Siberfx\RbacPermission\Events\RbacChanged;
+use Siberfx\RbacPermission\Http\Middleware\EndExpiredImpersonation;
 use Siberfx\RbacPermission\Http\Middleware\EnsurePermission;
 use Siberfx\RbacPermission\Listeners\AuthorizeConsoleCommand;
 use Siberfx\RbacPermission\Listeners\WriteAuditLog;
@@ -63,6 +64,11 @@ class RbacPermissionServiceProvider extends ServiceProvider
         $this->registerPublishing();
 
         $this->app['router']->aliasMiddleware('rbac', EnsurePermission::class);
+        $this->app['router']->aliasMiddleware('rbac.impersonation', EndExpiredImpersonation::class);
+
+        if (config('rbac.impersonation.enabled', false)) {
+            $this->app['router']->pushMiddlewareToGroup('web', EndExpiredImpersonation::class);
+        }
 
         if (config('rbac.ui.enabled', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/rbac.php');

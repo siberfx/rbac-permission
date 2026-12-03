@@ -706,6 +706,26 @@ The start is included and the end is not. Outside its window a grant does nothin
 
 The feature is off by default and needs its own migration. Publish and run it before you enable the feature: `php artisan vendor:publish --tag=rbac-migrations && php artisan migrate`. While it is off, the window columns are never read, and grants that carry a window are refused.
 
+### Impersonation (support mode)
+
+An admin can sign in as a user to see what they see. It is off by default:
+
+```php
+// config/rbac.php
+'impersonation' => ['enabled' => true, 'permission' => 'admin.user.edit', 'max_minutes' => 60],
+```
+
+```php
+Rbac::impersonate(auth()->user(), $user);                 // ends after max_minutes
+Rbac::impersonate(auth()->user(), $user, now()->addMinutes(15));
+
+Rbac::isImpersonating();   // true while it runs
+Rbac::impersonator();      // the real actor, or null
+Rbac::stopImpersonating(); // sign the actor back in
+```
+
+Only an actor who outranks the target may impersonate, and, when `permission` is set, only one who holds that permission for the target. Every check during the session sees the target's permissions. Changes made meanwhile are recorded with the real actor as the actor and `impersonating` in the details, and the start and stop are recorded too. When the time is up, the next request on the `web` group signs the actor back in. Enabling the feature adds the `rbac.impersonation` middleware to that group. The target's guard must keep a session.
+
 ### Audit log
 
 Every change to roles, assignments and direct grants fires `Siberfx\RbacPermission\Events\RbacChanged`. Turn on `rbac.audit.enabled` to also store each change in `rbac_audit_logs`:

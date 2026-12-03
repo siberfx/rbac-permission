@@ -276,6 +276,24 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Impersonation (support mode)
+    |----------------------------------------------------------------------
+    | Rbac::impersonate($actor, $target) signs the actor in as the target on
+    | the target's (session) guard, until Rbac::stopImpersonating() or until
+    | it expires. Only an actor who outranks the target may do it; set
+    | permission (e.g. 'admin.user.edit') to also require that permission on
+    | the target. While it runs, changes are recorded with the real actor.
+    | max_minutes applies when no expiry is passed; null means no limit.
+    | Enabling it adds a middleware to the "web" group that ends expired runs.
+    */
+    'impersonation' => [
+        'enabled' => false,
+        'permission' => null,
+        'max_minutes' => 60,
+    ],
+
+    /*
+    |----------------------------------------------------------------------
     | Grant cache
     |----------------------------------------------------------------------
     | ttl = 0 disables the cross-request cache (grants are still memoised per
