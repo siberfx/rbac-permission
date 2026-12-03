@@ -26,19 +26,32 @@ final class GrantManager
 
     public function grant(Role|string $role, string $permission, ?string $guard = null): RoleGrant
     {
-        [$pattern, $scope] = $this->context->parseGrant($permission);
+        [$pattern, $scope, $from, $to] = $this->context->parseGrant($permission);
         $role = $role instanceof Role ? $role : $this->roles->role($role, guard: $guard);
+
+        // A grant is one row per permission and scope; its time window is an attribute of that row.
+        $window = $this->context->timeWindowsEnabled() ? ['active_from' => $from, 'active_to' => $to] : [];
 
         $grant = RoleGrant::query()->firstOrCreate([
             'role_id' => $role->getKey(),
             'permission' => $pattern,
             'scope' => $scope,
-        ]);
+        ], $window);
+
+        $changed = $grant->wasRecentlyCreated;
+
+        if (! $changed && $window !== [] && ($grant->active_from !== $from || $grant->active_to !== $to)) {
+            $grant->update($window);
+            $changed = true;
+        }
 
         $this->grants->flush();
 
-        if ($grant->wasRecentlyCreated) {
-            $this->context->record('role.granted', $role, ['role' => $role->slug, 'permission' => $pattern, 'scope' => $scope]);
+        if ($changed) {
+            $this->context->record('role.granted', $role, [
+                'role' => $role->slug, 'permission' => $pattern, 'scope' => $scope,
+                ...($from !== null ? ['window' => "{$from}-{$to}"] : []),
+            ]);
         }
 
         return $grant;
@@ -96,7 +109,7 @@ final class GrantManager
 
     private function direct(Model $user, string $input, string $effect, ?DateTimeInterface $expiresAt = null): UserGrant
     {
-        [$pattern, $scope] = $this->context->parseGrant($input);
+        [$pattern, $scope, $from, $to] = $this->context->parseGrant($input);
 
         $grant = UserGrant::query()->updateOrCreate([
             'model_type' => $user->getMorphClass(),
@@ -104,14 +117,20 @@ final class GrantManager
             'permission' => $pattern,
             'scope' => $scope,
             'effect' => $effect,
-        ], ['expires_at' => $expiresAt]);
+        ], [
+            'expires_at' => $expiresAt,
+            ...($this->context->timeWindowsEnabled() ? ['active_from' => $from, 'active_to' => $to] : []),
+        ]);
 
         $this->grants->flush();
 
         $this->context->record(
             $effect === Grant::DENY ? 'permission.denied' : 'permission.allowed',
             $user,
-            ['permission' => $pattern, 'scope' => $scope, 'effect' => $effect, 'expires_at' => $expiresAt],
+            [
+                'permission' => $pattern, 'scope' => $scope, 'effect' => $effect, 'expires_at' => $expiresAt,
+                ...($from !== null ? ['window' => "{$from}-{$to}"] : []),
+            ],
         );
 
         return $grant;

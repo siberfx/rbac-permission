@@ -191,7 +191,9 @@ final class RoleManager
         // Checked before anything is written, so a bad inherits entry changes nothing.
         $this->inheritance->assertValid($guard, array_keys($parsed));
 
-        return $context->db()->transaction(function () use ($parsed, $prune, $guard, $context) {
+        $windows = $context->timeWindowsEnabled();
+
+        return $context->db()->transaction(function () use ($parsed, $prune, $guard, $context, $windows) {
             $stats = ['roles' => 0, 'grants' => 0, 'added' => 0, 'removed' => 0, 'pruned' => 0];
 
             $ranks = (array) $context->guardSetting($guard, 'ranks');
@@ -203,27 +205,40 @@ final class RoleManager
                     $role->update(['rank' => (int) $ranks[$slug]]);
                 }
 
+                // One row per permission and scope (the last entry wins); a changed
+                // time window replaces the row.
                 $wanted = [];
 
-                foreach ($grants as [$pattern, $scope]) {
-                    $wanted["{$pattern}@{$scope}"] = [$pattern, $scope];
+                foreach ($grants as [$pattern, $scope, $from, $to]) {
+                    $wanted["{$pattern}@{$scope}"] = [$pattern, $scope, $from, $to];
                 }
 
                 $existing = RoleGrant::query()->where('role_id', $role->getKey())->get()
-                    ->keyBy(fn (RoleGrant $grant) => "{$grant->permission}@{$grant->scope}");
+                    ->keyBy(fn (RoleGrant $grant) => "{$grant->permission}@{$grant->scope}")
+                    ->all();
 
-                $stale = array_diff_key($existing->all(), $wanted);
+                $stale = array_filter(
+                    $existing,
+                    fn (RoleGrant $grant, string $key) => ! isset($wanted[$key])
+                        || ($windows && [$grant->active_from, $grant->active_to] !== [$wanted[$key][2], $wanted[$key][3]]),
+                    ARRAY_FILTER_USE_BOTH,
+                );
 
                 if ($stale !== []) {
                     RoleGrant::query()->whereKey(array_map(fn (RoleGrant $grant) => $grant->getKey(), array_values($stale)))->delete();
                     $stats['removed'] += count($stale);
                 }
 
-                foreach (array_diff_key($wanted, $existing->all()) as [$pattern, $scope]) {
+                foreach ($wanted as $key => [$pattern, $scope, $from, $to]) {
+                    if (isset($existing[$key]) && ! isset($stale[$key])) {
+                        continue;
+                    }
+
                     RoleGrant::query()->create([
                         'role_id' => $role->getKey(),
                         'permission' => $pattern,
                         'scope' => $scope,
+                        ...($windows ? ['active_from' => $from, 'active_to' => $to] : []),
                     ]);
                     $stats['added']++;
                 }

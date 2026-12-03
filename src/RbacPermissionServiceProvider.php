@@ -35,6 +35,7 @@ class RbacPermissionServiceProvider extends ServiceProvider
      */
     public const MIGRATIONS = [
         'create_rbac_permission_tables',
+        'add_time_windows_to_rbac_grants',
     ];
 
     public function register(): void

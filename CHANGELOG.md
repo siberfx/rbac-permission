@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `rbac:sync` and `Rbac::sync()` reject an inheritance cycle (`A -> B -> A`) and an inherits entry that names an undefined role, before anything is written.
 - `rbac:matrix` and `Rbac::matrix()` show the inherited grants in each role's column.
 - Client IP restriction for the `rbac` middleware: `rbac.ip_allow` and `rbac.ip_deny` take addresses or CIDR ranges (IPv4 and IPv6). A deny match always wins; a non-empty allow list admits only matching addresses. Refused requests get 403, before authentication. Off by default.
+- Daily time windows on grants: `billing.invoice.edit@own|09:00-18:00` in config roles, `Rbac::grant()`, `allow()` and `deny()`. Windows may run overnight (`22:00-06:00`) and are read in `rbac.time_windows.timezone` (or `app.timezone`). Outside its window a grant is ignored by every check, `constrain()` included. Off by default (`rbac.time_windows.enabled`).
+- A second guarded migration, `add_time_windows_to_rbac_grants`, adds nullable `active_from` and `active_to` columns to the role grant and user grant tables.
 - Rate limit on denied requests for the `rbac` middleware: with `rbac.rate_limit.enabled`, a user denied `max_denials` times within `decay_seconds` (per user and IP) gets 429 with `Retry-After` until the window passes. Allowed requests are not counted. Off by default.
 
 ### Changed
@@ -34,6 +36,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method; an override in the model takes precedence.
 - Nothing changes unless you add `inherits`. Existing grants, roles and tables are untouched and no migration is needed.
 - Changing `inherits` takes effect after `php artisan rbac:sync`, which also clears the grant cache.
+- Time windows need the new migration: run `php artisan vendor:publish --tag=rbac-migrations` and `php artisan migrate` before setting `rbac.time_windows.enabled` to true. Nothing reads the new columns while the feature is off, so updating without migrating is safe.
+- Cached grants use a new key prefix (`rbac.grants.v3.`), so entries cached by earlier versions are ignored once and then expire.
 
 ## [1.10.0] - 2026-12-02
 

@@ -11,11 +11,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $role_id
  * @property string $permission
  * @property string $scope
+ * @property ?string $active_from
+ * @property ?string $active_to
  */
 class RoleGrant extends Model
 {
     // Not #[Fillable]: that attribute is Laravel 13 only, and Laravel 12 would silently ignore it.
-    protected $fillable = ['role_id', 'permission', 'scope'];
+    protected $fillable = ['role_id', 'permission', 'scope', 'active_from', 'active_to'];
 
     protected function casts(): array
     {

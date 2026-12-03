@@ -140,18 +140,64 @@ final class Context
     }
 
     /**
-     * Parse "permission@scope" and check both halves against the catalog and the scopes.
+     * Parse "permission@scope", optionally followed by a daily time window
+     * ("|09:00-18:00"), and check it against the catalog and the scopes.
      *
-     * @return array{0: string, 1: string} [pattern, scope]
+     * @return array{0: string, 1: string, 2: ?string, 3: ?string} [pattern, scope, active from, active to]
      */
     public function parseGrant(string $input): array
     {
+        [$input, $from, $to] = $this->splitWindow($input);
         [$pattern, $scope] = PermissionKey::parse($input, (string) config('rbac.default_scope', 'own'));
 
         $this->scopes->assertKnown($scope);
         $this->catalog->assertGrantable($pattern);
 
-        return [$pattern, $scope];
+        return [$pattern, $scope, $from, $to];
+    }
+
+    /**
+     * Take the "|HH:MM-HH:MM" suffix off a grant. Only accepted when rbac.time_windows is enabled.
+     *
+     * @return array{0: string, 1: ?string, 2: ?string} [grant without the window, active from, active to]
+     */
+    public function splitWindow(string $input): array
+    {
+        if (! str_contains($input, '|')) {
+            return [$input, null, null];
+        }
+
+        [$grant, $window] = explode('|', $input, 2);
+
+        if (preg_match('/^\s*([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)\s*$/', $window, $m) !== 1) {
+            throw new InvalidArgumentException("Invalid time window [{$window}] in [{$input}]. Use HH:MM-HH:MM, e.g. 09:00-18:00.");
+        }
+
+        $from = "{$m[1]}:{$m[2]}";
+        $to = "{$m[3]}:{$m[4]}";
+
+        if ($from === $to) {
+            throw new InvalidArgumentException("The time window in [{$input}] starts and ends at the same time.");
+        }
+
+        if (! $this->timeWindowsEnabled()) {
+            throw new InvalidArgumentException("[{$input}] has a time window, but rbac.time_windows.enabled is false. Enable it after running the add_time_windows_to_rbac_grants migration.");
+        }
+
+        return [trim($grant), $from, $to];
+    }
+
+    public function timeWindowsEnabled(): bool
+    {
+        return (bool) config('rbac.time_windows.enabled', false);
+    }
+
+    /**
+     * The timezone time windows are read in: rbac.time_windows.timezone, or app.timezone.
+     */
+    public function timeWindowTimezone(): string
+    {
+        return (string) (config('rbac.time_windows.timezone') ?? config('app.timezone', 'UTC'));
     }
 
     public function assertKnown(string $permission): void

@@ -17,11 +17,13 @@ use Illuminate\Support\Carbon;
  * @property string $scope
  * @property string $effect
  * @property ?Carbon $expires_at
+ * @property ?string $active_from
+ * @property ?string $active_to
  */
 class UserGrant extends Model
 {
     // Not #[Fillable]: that attribute is Laravel 13 only, and Laravel 12 would silently ignore it.
-    protected $fillable = ['model_type', 'model_id', 'permission', 'scope', 'effect', 'expires_at'];
+    protected $fillable = ['model_type', 'model_id', 'permission', 'scope', 'effect', 'expires_at', 'active_from', 'active_to'];
 
     protected function casts(): array
     {

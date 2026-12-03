@@ -142,6 +142,7 @@ final class DecisionEngine
      */
     public function canGrant(Model $actor, string $input): bool
     {
+        [$input] = $this->context->splitWindow($input);
         [$pattern, $scope] = PermissionKey::parse($input, (string) config('rbac.default_scope', 'own'));
 
         $keys = array_values(array_filter(

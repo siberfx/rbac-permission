@@ -683,6 +683,29 @@ Expired rows stay in the tables until you prune them. Schedule the prune command
 Schedule::command('rbac:prune-expired')->daily();
 ```
 
+### Time windows
+
+A grant can apply only during a daily window, such as business hours. Write the window after the grant:
+
+```php
+// config/rbac.php
+'time_windows' => ['enabled' => true, 'timezone' => 'Europe/Istanbul'],
+
+'roles' => [
+    'staff' => ['billing.invoice.edit@own|09:00-18:00'],
+    'night-ops' => ['ops.queue.run@global|22:00-06:00'], // overnight
+],
+```
+
+```php
+Rbac::grant('staff', 'billing.invoice.edit@own|09:00-18:00');
+$user->denyPermission('billing.invoice.delete@global|12:00-13:00');
+```
+
+The start is included and the end is not. Outside its window a grant does nothing: an allow does not allow and a deny does not deny. This applies to every check, `constrain()` included. `explain()` shows the window. Each permission and scope holds one window per role; granting it again with another window replaces the old one.
+
+The feature is off by default and needs its own migration. Publish and run it before you enable the feature: `php artisan vendor:publish --tag=rbac-migrations && php artisan migrate`. While it is off, the window columns are never read, and grants that carry a window are refused.
+
 ### Audit log
 
 Every change to roles, assignments and direct grants fires `Siberfx\RbacPermission\Events\RbacChanged`. Turn on `rbac.audit.enabled` to also store each change in `rbac_audit_logs`:

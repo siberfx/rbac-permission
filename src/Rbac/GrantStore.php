@@ -47,7 +47,13 @@ final class GrantStore
 
         $now = now()->getTimestamp();
 
-        return array_values(array_filter($grants, fn (Grant $grant) => $grant->isActive($now)));
+        if (! $this->context->timeWindowsEnabled()) {
+            return array_values(array_filter($grants, fn (Grant $grant) => $grant->isActive($now)));
+        }
+
+        $timezone = $this->context->timeWindowTimezone();
+
+        return array_values(array_filter($grants, fn (Grant $grant) => $grant->isActive($now) && $grant->inWindow($now, $timezone)));
     }
 
     /**
@@ -107,6 +113,10 @@ final class GrantStore
 
         $guard = $context->guardOf($user);
 
+        // The window columns are only read when the feature is on, so apps that have
+        // not run the add_time_windows_to_rbac_grants migration keep working.
+        $windows = $context->timeWindowsEnabled();
+
         // The roles the user holds now, then every role they inherit from.
         $assigned = $context->whereActive($connection->table($context->table('role_assignments').' as a')
             ->join($context->table('roles').' as r', 'r.id', '=', 'a.role_id')
@@ -135,22 +145,28 @@ final class GrantStore
             ->join($context->table('roles').' as r', 'r.id', '=', 'g.role_id')
             ->where('r.guard', $guard)
             ->whereIn('r.slug', array_keys($expiryByRole))
-            ->get(['r.slug as role', 'g.permission', 'g.scope']);
+            ->get(['r.slug as role', 'g.permission', 'g.scope', ...($windows ? ['g.active_from', 'g.active_to'] : [])]);
 
         $direct = $context->whereActive($connection->table($context->table('user_grants'))
             ->where('model_type', $morph)
             ->where('model_id', $id), 'expires_at')
-            ->get(['permission', 'scope', 'effect', 'expires_at']);
+            ->get(['permission', 'scope', 'effect', 'expires_at', ...($windows ? ['active_from', 'active_to'] : [])]);
 
         $grants = [];
 
         // The expiry travels with each grant, so a cached list still drops it on time.
         foreach ($fromRoles as $row) {
-            $grants[] = new Grant($row->permission, $row->scope, Grant::ALLOW, 'role:'.$row->role, $expiryByRole[$row->role]);
+            $grants[] = new Grant(
+                $row->permission, $row->scope, Grant::ALLOW, 'role:'.$row->role, $expiryByRole[$row->role],
+                $row->active_from ?? null, $row->active_to ?? null,
+            );
         }
 
         foreach ($direct as $row) {
-            $grants[] = new Grant($row->permission, $row->scope, $row->effect, 'direct', $context->timestamp($row->expires_at));
+            $grants[] = new Grant(
+                $row->permission, $row->scope, $row->effect, 'direct', $context->timestamp($row->expires_at),
+                $row->active_from ?? null, $row->active_to ?? null,
+            );
         }
 
         return $grants;
@@ -163,8 +179,9 @@ final class GrantStore
 
     private function cacheKey(Model $user): string
     {
-        // "v2": Grant gained expiresAt in 1.8.0, so entries cached by older versions are not reused.
-        return 'rbac.grants.v2.'.$this->cacheVersion().'.'.$this->memoKey($user);
+        // The prefix changes whenever Grant changes shape (v2: expiresAt, v3: time windows),
+        // so entries cached by older versions are never reused.
+        return 'rbac.grants.v3.'.$this->cacheVersion().'.'.$this->memoKey($user);
     }
 
     private function cacheVersion(): string

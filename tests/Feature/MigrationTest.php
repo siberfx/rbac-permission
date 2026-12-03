@@ -146,8 +146,9 @@ describe('publishing', function () {
     test('the migration is published with a date prefix', function () {
         $files = publishInto($this->databasePath);
 
-        expect($files)->toHaveCount(1)
-            ->and($files[0])->toMatch('/^\d{4}_\d{2}_\d{2}_\d{6}_create_rbac_permission_tables\.php$/');
+        expect($files)->toHaveCount(2)
+            ->and($files[0])->toMatch('/^\d{4}_\d{2}_\d{2}_\d{6}_create_rbac_permission_tables\.php$/')
+            ->and($files[1])->toMatch('/^\d{4}_\d{2}_\d{2}_\d{6}_add_time_windows_to_rbac_grants\.php$/');
     });
 
     test('next to the older migrations of an app that is upgrading', function () {
@@ -156,7 +157,7 @@ describe('publishing', function () {
 
         $files = publishInto($this->databasePath);
 
-        expect($files)->toHaveCount(3)
+        expect($files)->toHaveCount(4)
             ->and($files)->toContain('create_rbac_tables.php')
             ->and($files)->toContain('2025_03_01_120000_add_rank_to_rbac_roles.php');
     });

@@ -192,6 +192,25 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Time windows
+    |----------------------------------------------------------------------
+    | A grant may apply only during a daily time window, written after the
+    | grant: 'billing.invoice.edit@team|09:00-18:00'. The start is included,
+    | the end is not, and a window such as 22:00-06:00 runs overnight. Outside
+    | its window a grant does nothing (an allow does not allow, a deny does not
+    | deny). Works in config roles, Rbac::grant(), allow() and deny().
+    |
+    | Off by default. Run the add_time_windows_to_rbac_grants migration
+    | (php artisan vendor:publish --tag=rbac-migrations && php artisan migrate)
+    | before enabling it. timezone: null uses app.timezone.
+    */
+    'time_windows' => [
+        'enabled' => false,
+        'timezone' => null,
+    ],
+
+    /*
+    |----------------------------------------------------------------------
     | Role ranks (hierarchy)
     |----------------------------------------------------------------------
     | A higher rank outranks a lower one. An actor may only assign or remove a
