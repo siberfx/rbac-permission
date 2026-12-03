@@ -467,6 +467,38 @@ final class Rbac
         $this->record('role.assigned', $user, ['role' => $role->slug, 'expires_at' => $expiresAt], $by);
     }
 
+    /**
+     * Give one role to many users in a single transaction. Each user is checked
+     * against $by's rank exactly as assign() does; if one is refused, nothing is
+     * written. Ids that match no user are skipped, so compare the result with the
+     * number of ids you passed.
+     *
+     * @param  list<int|string>  $userIds
+     * @return int the number of users that received the role
+     */
+    public function assignMany(array $userIds, Role|string $role, ?Model $by = null, ?DateTimeInterface $expiresAt = null): int
+    {
+        $role = $role instanceof Role ? $role : $this->findRole($role);
+
+        $ids = array_values(array_unique($userIds));
+
+        if ($ids === []) {
+            return 0;
+        }
+
+        /** @var class-string<Model> $model */
+        $model = $this->userModel($role->guard);
+        $users = $model::query()->whereKey($ids)->get();
+
+        $this->db()->transaction(function () use ($users, $role, $by, $expiresAt): void {
+            foreach ($users as $user) {
+                $this->assign($user, $role, $by, $expiresAt);
+            }
+        });
+
+        return $users->count();
+    }
+
     public function unassign(Model $user, Role|string $role, ?Model $by = null): int
     {
         $role = $role instanceof Role ? $role : $this->findRole($role, $this->guardOf($user));

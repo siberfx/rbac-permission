@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Siberfx\RbacPermission\Console\AssignCommand;
+use Siberfx\RbacPermission\Console\AssignManyCommand;
 use Siberfx\RbacPermission\Console\ExplainCommand;
 use Siberfx\RbacPermission\Console\GrantCommand;
+use Siberfx\RbacPermission\Console\InstallCommand;
 use Siberfx\RbacPermission\Console\MatrixCommand;
 use Siberfx\RbacPermission\Console\PruneExpiredCommand;
 use Siberfx\RbacPermission\Console\SyncCommand;
@@ -90,6 +92,8 @@ class RbacPermissionServiceProvider extends ServiceProvider
                 AssignCommand::class,
                 GrantCommand::class,
                 PruneExpiredCommand::class,
+                AssignManyCommand::class,
+                InstallCommand::class,
             ]);
         }
     }

@@ -526,8 +526,10 @@ The admin user is the one signed in on the Backpack guard (`backpack_auth()`).
 | `rbac:matrix [--only-granted] [--guard=]` | Prints the role by permission grid for one guard, showing the widest scope of each grant. |
 | `rbac:explain {permission} {user} [--on-model= --on=] [--guard=]` | Explains a decision, with the grants that were considered. |
 | `rbac:assign {role} {user} [--revoke] [--expires=] [--guard=]` | Gives or removes a role for a user. `--expires` makes the role time-boxed. |
+| `rbac:assign-many {role} {userIds*} [--expires=]` | Gives one role to many users in a single transaction. Unknown ids are skipped and reported. |
 | `rbac:grant {role} {permission} [--revoke] [--guard=]` | Adds or removes a grant on a role. The role is created if it is missing. |
 | `rbac:prune-expired` | Deletes role assignments and direct grants whose expiry has passed. |
+| `install:rbac-permission [--force] [--no-migrate]` | Publishes the config and the migration, then runs the migration. `--no-migrate` skips the migration. |
 
 `--guard` picks the user model from that guard's auth provider, e.g. `--guard=admin` for your `Admin` model. `--model=` still overrides it.
 
@@ -567,7 +569,15 @@ $user->denyPermission('billing.invoice.delete@own');      // direct deny, always
 $user->withdrawPermission('billing.invoice.delete@own');  // remove the override
 
 Rbac::widestScope('billing.invoice.show', $user);          // "tenant"
+
+Rbac::assignMany([1, 2, 3], 'staff');                      // one transaction, returns the count
+
+$user->hasPermission('billing.invoice.show', $invoice);    // bool, same as Rbac::allows()
+$user->rbacDecision('billing.invoice.show');               // Decision::Allow, Deny or None
+$user->rbacExplain('billing.invoice.show');                // same array as Rbac::explain()
 ```
+
+> **Upgrading to 1.11.0:** `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method.
 
 Every write clears the grant cache for the request, and when caching is enabled it invalidates the cache for everyone.
 

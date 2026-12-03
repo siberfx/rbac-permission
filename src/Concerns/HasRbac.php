@@ -7,6 +7,7 @@ namespace Siberfx\RbacPermission\Concerns;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Siberfx\RbacPermission\Enums\Decision;
 use Siberfx\RbacPermission\Models\Role;
 use Siberfx\RbacPermission\Rbac;
 
@@ -71,6 +72,32 @@ trait HasRbac
     public function withdrawPermission(string $permission): int
     {
         return app(Rbac::class)->withdraw($this, $permission);
+    }
+
+    /**
+     * True when the user may use the permission (with the subject, if given). Same answer as Rbac::allows().
+     */
+    public function hasPermission(string $permission, mixed $subject = null): bool
+    {
+        return app(Rbac::class)->allows($permission, $subject, $this);
+    }
+
+    /**
+     * The full decision for the permission: Decision::Allow, Decision::Deny or Decision::None.
+     */
+    public function rbacDecision(string $permission, mixed $subject = null): Decision
+    {
+        return app(Rbac::class)->decision($permission, $subject, $this);
+    }
+
+    /**
+     * Why the permission is allowed or denied, as Rbac::explain() reports it.
+     *
+     * @return array<string, mixed>
+     */
+    public function rbacExplain(string $permission, mixed $subject = null): array
+    {
+        return app(Rbac::class)->explain($permission, $subject, $this);
     }
 
     /**

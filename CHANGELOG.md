@@ -4,6 +4,25 @@ All notable changes to `siberfx/rbac-permission` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-03
+
+### Added
+
+- `Rbac::assignMany(array $userIds, Role|string $role, ?Model $by = null, ?DateTimeInterface $expiresAt = null): int` gives one role to many users in a single transaction. Each user is checked against the actor's rank as `assign()` does; if one is refused, nothing is written. Unknown ids are skipped, so compare the returned count with the number of ids you passed.
+- `php artisan rbac:assign-many {role} {userIds*} [--expires=]`, the console form of `assignMany()`.
+- `php artisan install:rbac-permission [--force] [--no-migrate]` publishes the config and the migration, then runs the migration.
+- `HasRbac::hasPermission()`, `rbacDecision()` and `rbacExplain()`, convenience wrappers around `Rbac::allows()`, `decision()` and `explain()` for the user model.
+- A benchmark suite in `tests/Benchmark` covering a 200-permission catalog: `permissionsOf()` must run a fixed number of queries, and its time is checked against a generous budget.
+
+### Performance
+
+- No code change was needed: `permissionsOf()` already loads each user's grants once per request and reuses them for every permission, so it issues no per-permission queries. The benchmark pins this down, and it measured about 2.4 ms (median) for a 200-permission catalog with the grant cache disabled.
+
+### Upgrading
+
+- No database changes. Run `php artisan migrate` only if you have not run it yet.
+- `HasRbac` now defines `hasPermission()`, `rbacDecision()` and `rbacExplain()`. If your user model already has a method with one of these names, rename yours or override the trait method; an override in the model takes precedence.
+
 ## [1.10.0] - 2026-12-02
 
 ### Added
